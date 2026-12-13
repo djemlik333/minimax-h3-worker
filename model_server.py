@@ -137,6 +137,7 @@ def _execute_render(creative_id: str, data: dict) -> dict:
                 keep_ref_audio=bool(data.get("keep_ref_audio", True)),
                 audio_mode=data.get("audio_mode", "generated"),
                 remove_overlays=bool(data.get("remove_overlays", True)),
+                style_preset=data.get("style_preset", "amateur_real"),
                 upscale_1080p=bool(data.get("upscale_1080p", True)),
                 seed=int(data.get("seed", 42)),
             )

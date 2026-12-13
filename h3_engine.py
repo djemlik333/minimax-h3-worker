@@ -318,6 +318,7 @@ class MiniMaxH3Engine:
         keep_ref_audio: bool = True,
         audio_mode: str = "generated",
         remove_overlays: bool = True,
+        style_preset: str = "amateur_real",
         upscale_1080p: bool = True,
         seed: int = 42,
     ) -> dict:
@@ -366,7 +367,9 @@ class MiniMaxH3Engine:
                 else:
                     total_dur = 5.0
 
-                # Smart auto-prompt for ref_video: lock exact original background/lighting from frame 1 (never bleed studio cutout BG!)
+                # Smart auto-prompt:
+                # 1) For ref_video edits -> lock exact original background/lighting from frame 1
+                # 2) For pure-prompt / image-ref with style_preset='amateur_real' -> enforce raw smartphone live-action & real physics (anti-CGI!)
                 final_prompt = prompt.strip()
                 if ref_video_path:
                     if "<Video 1>" not in final_prompt:
@@ -381,6 +384,15 @@ class MiniMaxH3Engine:
                         )
                     if remove_overlays and "watermark" not in final_prompt.lower():
                         final_prompt += " Remove all on-screen text, captions, subtitles, and watermarks cleanly."
+                elif style_preset == "amateur_real":
+                    final_prompt = (
+                        "Raw unedited amateur handheld smartphone footage shot on a real phone camera outdoors. "
+                        "Real-life human actor in real physical wardrobe and makeup photographed in the real world "
+                        "(real skin pores, sweat, imperfect lighting, natural dirt, real heavy wood and forged steel — NOT CGI, NOT a 3D video game render, NOT cinematic movie grading). "
+                        f"{final_prompt} "
+                        "Authentic imperfect handheld camera motion, slight natural auto-exposure and autofocus breathing, subtle smartphone sensor grain, "
+                        "strict real-world physics, realistic body momentum and gravity, natural raw phone microphone audio."
+                    )
 
                 # Compute segments: <=15s single pass; 15..30s -> 2 equal chunks (e.g. 20s -> 10s + 10s)
                 if total_dur <= 15.0:
@@ -461,6 +473,8 @@ class MiniMaxH3Engine:
                             f"crop={out_w}:{out_h}",
                             "unsharp=5:5:0.4:5:5:0.0",
                         ]
+                        if style_preset == "amateur_real":
+                            vf.append("noise=alls=2:allf=t")
 
                     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
                     # Choose final audio source cleanly based on audio_mode (generated | original | tts)
