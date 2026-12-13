@@ -268,7 +268,7 @@ class MiniMaxH3Engine:
         }
         return graph
 
-    def _run_comfy_graph(self, graph: dict, timeout_sec: int = 900) -> Path:
+    def _run_comfy_graph(self, graph: dict, timeout_sec: int = 2400) -> Path:
         res = _comfy_post("/prompt", {"prompt": graph})
         prompt_id = res.get("prompt_id")
         if not prompt_id:

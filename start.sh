@@ -73,10 +73,18 @@ print("WEIGHTS READY!", flush=True)
 PY
 
 log_step "=== [5/5] Starting headless ComfyUI (--highvram) + FastAPI worker ==="
+# Optional SageAttention acceleration if available for installed torch/CUDA
+pip install -q --no-cache-dir sageattention 2>/dev/null || true
+SAGE_FLAG=""
+if python -c "import sageattention" 2>/dev/null; then
+  SAGE_FLAG="--use-sage-attention"
+  log_step "SageAttention detected -> enabling --use-sage-attention"
+fi
 nohup python /workspace/ComfyUI/main.py \
   --listen 127.0.0.1 \
   --port 8188 \
   --highvram \
+  $SAGE_FLAG \
   --disable-auto-launch \
   >> /workspace/logs/comfyui.log 2>&1 </dev/null &
 echo "COMFYUI_PID=$!"
