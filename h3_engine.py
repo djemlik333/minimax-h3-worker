@@ -324,13 +324,20 @@ class MiniMaxH3Engine:
             segment_outputs: list[Path] = []
 
             try:
-                # Stage reference images into ComfyUI/input/
+                # Stage reference images into ComfyUI/input/ (flatten transparent RGBA PNGs onto white to avoid black studio bleed!)
+                from PIL import Image
                 ref_img_names = []
                 for idx, src_p in enumerate(ref_image_paths[:9]):
-                    ext = Path(src_p).suffix.lower() or ".jpg"
-                    dst_name = f"h3_{job_id}_img_{idx}{ext}"
+                    dst_name = f"h3_{job_id}_img_{idx}.jpg"
                     dst_p = COMFY_INPUT / dst_name
-                    shutil.copy2(src_p, dst_p)
+                    with Image.open(src_p) as im:
+                        if im.mode in ("RGBA", "LA") or ("transparency" in im.info):
+                            im_rgba = im.convert("RGBA")
+                            bg = Image.new("RGBA", im_rgba.size, (255, 255, 255, 255))
+                            bg.paste(im_rgba, mask=im_rgba.split()[3])
+                            bg.convert("RGB").save(dst_p, quality=95)
+                        else:
+                            im.convert("RGB").save(dst_p, quality=95)
                     staged_files.append(dst_p)
                     ref_img_names.append(dst_name)
 
