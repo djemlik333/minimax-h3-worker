@@ -2,7 +2,7 @@
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
-export HF_HUB_ENABLE_HF_TRANSFER=1
+export HF_XET_HIGH_PERFORMANCE=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # Activate Vast.ai PyTorch venv if present

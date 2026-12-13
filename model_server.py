@@ -135,6 +135,8 @@ def _execute_render(creative_id: str, data: dict) -> dict:
                 turbo_mode=data.get("turbo_mode", "8step"),
                 ref_image_size=data.get("ref_image_size", "match"),
                 keep_ref_audio=bool(data.get("keep_ref_audio", True)),
+                audio_mode=data.get("audio_mode", "generated"),
+                remove_overlays=bool(data.get("remove_overlays", True)),
                 upscale_1080p=bool(data.get("upscale_1080p", True)),
                 seed=int(data.get("seed", 42)),
             )

@@ -311,6 +311,8 @@ class MiniMaxH3Engine:
         turbo_mode: str = "8step",
         ref_image_size: str = "match",
         keep_ref_audio: bool = True,
+        audio_mode: str = "generated",
+        remove_overlays: bool = True,
         upscale_1080p: bool = True,
         seed: int = 42,
     ) -> dict:
@@ -359,10 +361,21 @@ class MiniMaxH3Engine:
                 else:
                     total_dur = 5.0
 
-                # Auto-prefix official video editing instruction when ref_video is used and user omitted <Video 1>
+                # Smart auto-prompt for ref_video: lock exact original background/lighting from frame 1 (never bleed studio cutout BG!)
                 final_prompt = prompt.strip()
-                if ref_video_path and "<Video 1>" not in final_prompt:
-                    final_prompt = f"The target video is an edited version of <Video 1>. {final_prompt}"
+                if ref_video_path:
+                    if "<Video 1>" not in final_prompt:
+                        final_prompt = f"The target video is an edited version of <Video 1>. {final_prompt}"
+                    elif not final_prompt.lower().startswith("the target video is an edited version"):
+                        final_prompt = f"The target video is an edited version of <Video 1>. {final_prompt}"
+                    if "from the very first frame" not in final_prompt.lower() and "studio background" not in final_prompt.lower():
+                        final_prompt += (
+                            " Strictly preserve the exact original background, environment, camera angle, framing, and natural lighting "
+                            "of <Video 1> from the very first frame through the end, completely ignoring any plain white or studio background "
+                            "behind reference images."
+                        )
+                    if remove_overlays and "watermark" not in final_prompt.lower():
+                        final_prompt += " Remove all on-screen text, captions, subtitles, and watermarks cleanly."
 
                 # Compute segments: <=15s single pass; 15..30s -> 2 equal chunks (e.g. 20s -> 10s + 10s)
                 if total_dur <= 15.0:
@@ -443,13 +456,24 @@ class MiniMaxH3Engine:
                         ]
 
                     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-                    cmd = ["ffmpeg", "-y", "-i", stitched]
+                    # Choose final audio source cleanly based on audio_mode (generated | original | tts)
+                    external_audio_src = None
+                    if audio_mode == "original" and ref_video_path and vid_info and vid_info["has_audio"]:
+                        external_audio_src = ref_video_path
+                    elif audio_mode == "tts" and ref_audio_path:
+                        external_audio_src = ref_audio_path
+
+                    if external_audio_src:
+                        cmd = ["ffmpeg", "-y", "-i", stitched, "-i", external_audio_src, "-map", "0:v:0", "-map", "1:a:0"]
+                    else:
+                        cmd = ["ffmpeg", "-y", "-i", stitched]
                     if vf:
                         cmd += ["-vf", ",".join(vf)]
                     cmd += [
                         "-t", f"{total_dur:.3f}",
                         "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-pix_fmt", "yuv420p",
                         "-c:a", "aac", "-b:a", "192k",
+                        "-shortest",
                         "-movflags", "+faststart",
                         output_path,
                     ]
