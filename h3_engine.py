@@ -25,12 +25,17 @@ LORA_4STEP = os.environ.get("H3_LORA_4STEP", "minimax_h3_ref2v_turbo_4step_v1.0_
 FPS = 24
 
 
-def align_h3_frames(duration_sec: float) -> int:
-    """MiniMax H3 requires frame count aligned to 17k + 5 at 24fps (trained range ~5s..15s -> 124..362 frames)."""
-    raw = max(5, round(duration_sec * FPS))
+def align_h3_frames(duration_sec: float, floor: bool = False) -> int:
+    """MiniMax H3 requires frame count aligned to 17k + 5 at 24fps (trained range ~5s..15s -> 124..362 frames).
+    When editing a ref_video (floor=True), floor down to match ComfyUI's ref_video frame truncation 1:1 (zero audio drift!).
+    """
+    raw = max(5, int(duration_sec * FPS) if floor else round(duration_sec * FPS))
     rem = raw % 17
     if rem != 5:
-        raw += (5 - rem) % 17
+        if floor:
+            raw -= (rem - 5) % 17
+        else:
+            raw += (5 - rem) % 17
     return max(22, min(362, raw))
 
 
@@ -389,14 +394,16 @@ class MiniMaxH3Engine:
                     for seg_idx, (seg_start, seg_dur) in enumerate(segments):
                         seg_vid_name = None
                         seg_has_audio = False
+                        # For ref_video edits, floor frame_len to 17k+5 so output matches ref_video frame count 1:1 (exact audio sync!)
+                        frame_len = align_h3_frames(seg_dur, floor=bool(ref_video_path))
+                        exact_seg_dur = frame_len / float(FPS) if ref_video_path else seg_dur
                         if ref_video_path:
                             seg_vid_name = f"h3_{job_id}_vid_{seg_idx}.mp4"
                             dst_v = COMFY_INPUT / seg_vid_name
-                            normalize_ref_video_segment(ref_video_path, str(dst_v), seg_start, seg_dur, w, h)
+                            normalize_ref_video_segment(ref_video_path, str(dst_v), seg_start, exact_seg_dur + 0.08, w, h)
                             staged_files.append(dst_v)
                             seg_has_audio = bool(vid_info and vid_info["has_audio"])
 
-                        frame_len = align_h3_frames(seg_dur)
                         graph = self.build_ref2va_graph(
                             prompt_text=final_prompt,
                             width=w,
